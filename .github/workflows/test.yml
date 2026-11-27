@@ -1,0 +1,30 @@
+name: Test
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.13.4'
+          terraform_wrapper: false
+      - run: go vet ./...
+      - run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      # Real plans and applies against the in-memory fake Ortyx; never a real API.
+      - run: go test -count=1 ./...
+        env:
+          TF_ACC: '1'
+      - name: Generated docs are up to date
+        run: |
+          go generate ./...
+          git diff --exit-code -- docs

@@ -1,0 +1,64 @@
+# terraform-provider-ortyx
+
+Terraform provider for an Ortyx organisation: credentials, integrations (and their versions), roles and API clients.
+Registry address: `artemis-digital-solutions/ortyx`. Generated reference docs are in [docs/](docs/). The design,
+including what's still to come (flows as code), is in the Ortyx repo at `docs/terraform-provider.md`.
+
+```hcl
+terraform {
+  required_version = ">= 1.11" # write-only credential secrets
+  required_providers {
+    ortyx = { source = "artemis-digital-solutions/ortyx" }
+  }
+}
+```
+
+## Starting point
+
+Two things are made by hand, once per organisation: the organisation itself, and an API client for Terraform whose
+role can manage credentials, integrations, roles and API clients. Everything else is Terraform. See
+[examples/complete/main.tf](examples/complete/main.tf).
+
+## Resources and data sources
+
+| Name | What it does |
+| --- | --- |
+| `ortyx_credential` | Encrypted credential. `secret_wo` is write-only (Terraform 1.11+): never in plan or state. A SHA-256 of the last secret sent is kept in private state, so changing the variable re-sends it and an unchanged one is never re-sent. `secret_wo_version` forces a re-send. |
+| `ortyx_integration` | Integration plus the settings of its current version. Changed settings publish the next version (`POST …/versions?ifChanged=true`) with a note; old versions are kept. A version published outside Terraform shows as drift and is replaced on the next apply, with a warning. |
+| `ortyx_integration_version_status` | Enable or disable one version (rollback). Removing it re-enables the version. A disabled Terraform-published version isn't treated as drift by `ortyx_integration`. |
+| `ortyx_role` | Role from ability keys (`flows:read`, …); unknown keys fail at plan time. |
+| `ortyx_api_client` | API client; `client_secret` is kept in state (Ortyx shows it only on create and rotation). Bump `rotation` to rotate. |
+| `data.ortyx_organisation` / `ortyx_credential` / `ortyx_integration` / `ortyx_role` | Look-ups by provider organisation / name / key / name. |
+
+**Adopt by name.** `ortyx_credential`, `ortyx_integration` and `ortyx_role` find an existing object with exactly the
+same name on create and take it over (with a warning) instead of making a duplicate. Several with that name is an
+error that lists their ids. An integration that already has a *different* key is an error too, since flows reference
+it by key.
+
+## Behaviour
+
+- Authenticates with client credentials; the token is cached until 30 s before expiry and refreshed once on a 401.
+- `429` and `503` are retried for every method, honouring `Retry-After` (capped at a minute). Other `5xx` and network
+  errors are retried three times with back-off for `GET`, `PUT` and `DELETE` only: a `POST` may already have been
+  applied.
+- Errors show Ortyx's `detail` message. A `404` on refresh removes the resource from state.
+- `TF_LOG=DEBUG` logs requests and responses with `secret`, `clientSecret`, tokens and passwords replaced by `***`.
+
+## Development
+
+```bash
+make build        # ./terraform-provider-ortyx
+make test         # client and JSON unit tests
+make testacc      # real plans/applies against an in-memory fake Ortyx (internal/fakeortyx); never a real API
+make install-local VERSION=0.1.0
+go generate ./... # regenerate docs/ from the schemas and examples/ (needs terraform on PATH); CI checks it's current
+```
+
+`make testacc` uses `terraform` on `PATH`, or `TF_ACC_TERRAFORM_PATH`. The credential test needs Terraform 1.11+ and
+is skipped on older versions.
+
+## Releasing
+
+Push a tag `vX.Y.Z`. [.github/workflows/release.yml](.github/workflows/release.yml) runs goreleaser, which builds the
+archives for each platform, a `SHA256SUMS` signed with the release GPG key (repository secrets `GPG_PRIVATE_KEY` and
+`PASSPHRASE`) and the registry manifest, and creates the GitHub release. The Terraform Registry picks it up from there.

@@ -1,6 +1,6 @@
 terraform {
   required_providers {
-    ortyx = { source = "artemis-digital-solutions/ortyx" }
+    ortyx = { source = "registry.ortyx.cloud/artemis-digital-solutions/ortyx" }
   }
 }
 

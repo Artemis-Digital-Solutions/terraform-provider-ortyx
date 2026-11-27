@@ -1,14 +1,14 @@
 # terraform-provider-ortyx
 
 Terraform provider for an Ortyx organisation: credentials, integrations (and their versions), roles and API clients.
-Registry address: `artemis-digital-solutions/ortyx`. Generated reference docs are in [docs/](docs/). The design,
+Registry address: `registry.ortyx.cloud/artemis-digital-solutions/ortyx` (self-hosted; see Releasing). Generated reference docs are in [docs/](docs/). The design,
 including what's still to come (flows as code), is in the Ortyx repo at `docs/terraform-provider.md`.
 
 ```hcl
 terraform {
   required_version = ">= 1.11" # write-only credential secrets
   required_providers {
-    ortyx = { source = "artemis-digital-solutions/ortyx" }
+    ortyx = { source = "registry.ortyx.cloud/artemis-digital-solutions/ortyx" }
   }
 }
 ```
@@ -61,4 +61,16 @@ is skipped on older versions.
 
 Push a tag `vX.Y.Z`. [.github/workflows/release.yml](.github/workflows/release.yml) runs goreleaser, which builds the
 archives for each platform, a `SHA256SUMS` signed with the release GPG key (repository secrets `GPG_PRIVATE_KEY` and
-`PASSPHRASE`) and the registry manifest, and creates the GitHub release. The Terraform Registry picks it up from there.
+`PASSPHRASE`) and the registry manifest, and creates the GitHub release. It then runs
+[registry.yml](.github/workflows/registry.yml), which regenerates the registry and deploys it to GitHub Pages.
+
+### The registry
+
+`registry.ortyx.cloud` is a static [provider registry](https://developer.hashicorp.com/terraform/internals/provider-registry-protocol)
+on GitHub Pages (custom domain, DNS `CNAME registry → artemis-digital-solutions.github.io`). [registry/build.py](registry/build.py)
+writes the discovery document, the version list and one download document per build, all pointing at the signed
+files on GitHub Releases, so the builds themselves are never copied. `terraform init` checks each zip against the
+signed `SHA256SUMS` with the public keys in [registry/keys/](registry/keys/) (`<KEY ID>.asc`).
+
+To rotate the signing key: add the new public key to `registry/keys/` (keep the old one, so older releases still
+verify), then replace the `GPG_PRIVATE_KEY` and `PASSPHRASE` secrets.

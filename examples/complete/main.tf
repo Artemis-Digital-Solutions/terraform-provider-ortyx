@@ -3,7 +3,7 @@
 terraform {
   required_version = ">= 1.11" # write-only credential secrets
   required_providers {
-    ortyx = { source = "artemis-digital-solutions/ortyx" }
+    ortyx = { source = "registry.ortyx.cloud/artemis-digital-solutions/ortyx" }
   }
 }
 

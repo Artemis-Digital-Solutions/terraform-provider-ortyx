@@ -14,7 +14,7 @@ Manages an Ortyx organisation's credentials, integrations, roles and API clients
 ```terraform
 terraform {
   required_providers {
-    ortyx = { source = "artemis-digital-solutions/ortyx" }
+    ortyx = { source = "registry.ortyx.cloud/artemis-digital-solutions/ortyx" }
   }
 }
 

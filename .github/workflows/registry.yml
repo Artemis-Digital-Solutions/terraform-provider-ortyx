@@ -1,0 +1,35 @@
+# Publishes the static Terraform registry (registry.ortyx.cloud) to GitHub Pages: JSON documents pointing at the
+# signed builds on GitHub Releases. Runs after every release (called from release.yml, since a release made with
+# GITHUB_TOKEN doesn't trigger other workflows), when registry/ changes, or by hand.
+name: Registry
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['registry/**', '.github/workflows/registry.yml']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build registry documents
+        run: python3 registry/build.py site
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

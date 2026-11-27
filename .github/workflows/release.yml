@@ -28,3 +28,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
+  registry:
+    needs: goreleaser
+    uses: ./.github/workflows/registry.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

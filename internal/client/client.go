@@ -52,6 +52,8 @@ type APIError struct {
 	Path   string
 	Status int
 	Detail string
+	// Body is the raw answer, for errors that carry more than a message (see FlowValidationError).
+	Body []byte
 }
 
 func (e *APIError) Error() string {
@@ -244,7 +246,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		}
 
 		if res.StatusCode < 200 || res.StatusCode > 299 {
-			return res.StatusCode, &APIError{Method: method, Path: path, Status: res.StatusCode, Detail: problemDetail(data)}
+			return res.StatusCode, &APIError{Method: method, Path: path, Status: res.StatusCode, Detail: problemDetail(data), Body: data}
 		}
 		if out != nil && len(bytes.TrimSpace(data)) > 0 {
 			if err := json.Unmarshal(data, out); err != nil {
@@ -297,6 +299,7 @@ func problemDetail(data []byte) string {
 		Message string `json:"message"`
 		Errors  []struct {
 			Field   string `json:"field"`
+			Path    string `json:"path"`
 			Message string `json:"message"`
 		} `json:"errors"`
 	}
@@ -311,7 +314,11 @@ func problemDetail(data []byte) string {
 		message = problem.Title
 	}
 	for _, issue := range problem.Errors {
-		message += fmt.Sprintf("; %s: %s", issue.Field, issue.Message)
+		where := issue.Path
+		if where == "" {
+			where = issue.Field
+		}
+		message += fmt.Sprintf("; %s: %s", where, issue.Message)
 	}
 	return message
 }

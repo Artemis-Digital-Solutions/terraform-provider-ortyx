@@ -42,7 +42,7 @@ func (p *ortyxProvider) Metadata(_ context.Context, _ provider.MetadataRequest, 
 
 func (p *ortyxProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages an Ortyx organisation's credentials, integrations, roles and API clients. " +
+		Description: "Manages an Ortyx organisation's credentials, integrations, roles, API clients and flows. " +
 			"Authenticates as an organisation API client (Keycloak client credentials).",
 		Attributes: map[string]schema.Attribute{
 			"endpoint":        schema.StringAttribute{Optional: true, Description: "Ortyx API URL, e.g. https://api.ortyx.cloud. Env: ORTYX_ENDPOINT."},
@@ -114,6 +114,7 @@ func (p *ortyxProvider) Resources(context.Context) []func() resource.Resource {
 		resources.NewIntegrationVersionStatus,
 		resources.NewRole,
 		resources.NewAPIClient,
+		resources.NewFlow,
 	}
 }
 
@@ -123,5 +124,6 @@ func (p *ortyxProvider) DataSources(context.Context) []func() datasource.DataSou
 		datasources.NewCredential,
 		datasources.NewIntegration,
 		datasources.NewRole,
+		datasources.NewFlowSpec,
 	}
 }

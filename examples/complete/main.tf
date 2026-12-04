@@ -1,5 +1,6 @@
 # Everything an organisation needs after two manual steps: create the organisation in Ortyx, and an API client for
-# Terraform with a role that can manage credentials, integrations, roles and API clients.
+# Terraform with a role that can manage credentials, integrations, roles, API clients and flows (flows:create,
+# flows:update, flows:publish, flows:archive).
 terraform {
   required_version = ">= 1.11" # write-only credential secrets
   required_providers {
@@ -55,6 +56,28 @@ resource "ortyx_integration" "send_dm" {
   }
 }
 
+# A flow as code: compiled by Ortyx, validated during plan, read-only in the builder.
+data "ortyx_flow_spec" "welcome" {
+  trigger {
+    sample_payload = jsonencode({ channelId = "123", name = "Ada" })
+  }
+
+  step {
+    key         = "send_dm"
+    integration = ortyx_integration.send_dm.key
+    inputs = {
+      channelId = "{{ trigger.channelId }}"
+      content   = "Welcome, {{ trigger.name }}!"
+    }
+  }
+}
+
+resource "ortyx_flow" "welcome" {
+  key  = "app.welcome"
+  name = "Welcome DM"
+  spec = data.ortyx_flow_spec.welcome.json
+}
+
 resource "ortyx_role" "app" {
   name      = "my-app"
   abilities = ["flows:read", "flows:trigger", "flows:executions:read", "integrations:read"]
@@ -75,3 +98,5 @@ output "app_client" {
   }
   sensitive = true
 }
+
+output "welcome_trigger_url" { value = ortyx_flow.welcome.trigger_url }

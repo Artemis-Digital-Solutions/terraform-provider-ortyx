@@ -14,9 +14,9 @@ fmt:
 vet:
 	go vet ./...
 
-# Unit tests (client, JSON comparison).
+# Unit tests (client, JSON comparison, the flow spec builder).
 test:
-	go test ./internal/client/ ./internal/jsonnorm/
+	go test ./internal/client/ ./internal/jsonnorm/ ./internal/datasources/
 
 # Plans and applies against an in-memory fake Ortyx; never a real one. Needs terraform on PATH, or
 # TF_ACC_TERRAFORM_PATH=/path/to/terraform. Credential tests need Terraform 1.11+ (write-only attributes).

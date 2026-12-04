@@ -1,5 +1,6 @@
 // Package fakeortyx is an in-memory Ortyx API for the provider's tests: the endpoints the provider calls, with the
-// behaviour it relies on (exact-name search, ifChanged publishing, write-only secrets, set-once keys, rotation).
+// behaviour it relies on (exact-name search, ifChanged publishing, write-only secrets, set-once keys, rotation, and
+// the flow by-key upsert, validation and managed-flow rules).
 package fakeortyx
 
 import (
@@ -87,6 +88,7 @@ type Server struct {
 	Integrations map[int64]*Integration
 	Roles        map[int64]*Role
 	APIClients   map[int64]*APIClient
+	Flows        map[int64]*Flow
 	Abilities    []Ability
 	// Usage maps an integration id to flows that use it; deleting it then answers 409.
 	Usage map[int64]string
@@ -94,7 +96,7 @@ type Server struct {
 
 func New(t *testing.T) *Server {
 	s := &Server{nextID: 100, Credentials: map[int64]*Credential{}, Integrations: map[int64]*Integration{},
-		Roles: map[int64]*Role{}, APIClients: map[int64]*APIClient{}, Usage: map[int64]string{}}
+		Roles: map[int64]*Role{}, APIClients: map[int64]*APIClient{}, Flows: map[int64]*Flow{}, Usage: map[int64]string{}}
 	for i, key := range []string{"flows:read", "flows:create", "flows:update", "flows:publish", "flows:archive",
 		"flows:trigger", "flows:executions:read", "integrations:read", "credentials:read"} {
 		s.Abilities = append(s.Abilities, Ability{ID: int64(i + 1), Key: key, Name: key})
@@ -252,6 +254,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		s.roles(w, r, parts[1:], body)
 	case "api-clients":
 		s.apiClients(w, r, parts[1:], body)
+	case "flows":
+		s.flows(w, r, parts[1:], body)
 	default:
 		problem(w, http.StatusNotFound, "no such endpoint")
 	}

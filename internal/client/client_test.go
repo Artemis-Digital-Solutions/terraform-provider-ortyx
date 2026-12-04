@@ -175,3 +175,32 @@ func TestRetryAfterUsesSecondsOrFallbackAndIsCapped(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func TestFlowValidationProblemsCarryTheirIssues(t *testing.T) {
+	const problem = `{"status":400,"detail":"The flow isn't valid","errors":[{"nodeKey":"inner","code":"INVALID_JUMP","field":null,"path":"steps[1].steps[0].next","message":"\"notify\" isn't a step in this list"}],"warnings":[{"nodeKey":"x","code":"UNREACHABLE_NODE","field":"in","message":"never reached"}]}`
+	f := &fake{}
+	f.handler = func(w http.ResponseWriter, r *http.Request, _ int32) {
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(problem))
+	}
+	_, c := f.server(t)
+
+	_, err := c.UpsertFlow(context.Background(), "stripe.dunning", FlowUpsert{Name: "x"})
+	validation := AsFlowValidationError(err)
+	if validation == nil || len(validation.Errors) != 1 || len(validation.Warnings) != 1 {
+		t.Fatalf("expected a FlowValidationError with one error and one warning, got %v", err)
+	}
+	if got := validation.Errors[0].String(); got != `steps[1].steps[0].next: "notify" isn't a step in this list` {
+		t.Fatalf("issue named by its path, got %q", got)
+	}
+	if got := validation.Warnings[0].String(); got != "x.in: never reached" {
+		t.Fatalf("issue without a path named by node and field, got %q", got)
+	}
+
+	// /flows/validate answering 400 is an invalid result, not an error.
+	result, err := c.ValidateFlow(context.Background(), "spec", map[string]any{})
+	if err != nil || result.Valid || len(result.Errors) != 1 {
+		t.Fatalf("got %+v, %v", result, err)
+	}
+}

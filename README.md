@@ -1,8 +1,9 @@
 # terraform-provider-ortyx
 
-Terraform provider for an Ortyx organisation: credentials, integrations (and their versions), roles and API clients.
-Registry address: `registry.ortyx.cloud/artemis-digital-solutions/ortyx` (self-hosted; see Releasing). Generated reference docs are in [docs/](docs/). The design,
-including what's still to come (flows as code), is in the Ortyx repo at `docs/terraform-provider.md`.
+Terraform provider for an Ortyx organisation: credentials, integrations (and their versions), roles, API clients and
+flows (as code).
+Registry address: `registry.ortyx.cloud/artemis-digital-solutions/ortyx` (self-hosted; see Releasing). Generated reference docs are in [docs/](docs/). The design is
+in the Ortyx repo at `docs/terraform-provider.md`.
 
 ```hcl
 terraform {
@@ -16,7 +17,7 @@ terraform {
 ## Starting point
 
 Two things are made by hand, once per organisation: the organisation itself, and an API client for Terraform whose
-role can manage credentials, integrations, roles and API clients. Everything else is Terraform. See
+role can manage credentials, integrations, roles, API clients and flows. Everything else is Terraform. See
 [examples/complete/main.tf](examples/complete/main.tf).
 
 ## Resources and data sources
@@ -28,6 +29,8 @@ role can manage credentials, integrations, roles and API clients. Everything els
 | `ortyx_integration_version_status` | Enable or disable one version (rollback). Removing it re-enables the version. A disabled Terraform-published version isn't treated as drift by `ortyx_integration`. |
 | `ortyx_role` | Role from ability keys (`flows:read`, …); unknown keys fail at plan time. |
 | `ortyx_api_client` | API client; `client_secret` is kept in state (Ortyx shows it only on create and rotation). Bump `rotation` to rotate. |
+| `ortyx_flow` | Flow identified by `key`, written with one idempotent `PUT /flows/by-key/{key}` from a `spec` (compiled by Ortyx) or a builder `graph`. Validated against the organisation during **plan** (`POST /flows/validate`): errors name the step, e.g. `steps[2].onTrue`. `managed = true` (default) makes it read-only in the builder; a version published outside Terraform or a Detach shows as drift and is undone on the next apply. `publish = false` saves a draft. Destroy archives (`delete_on_destroy = true` purges). Import `key:<key>`, or `id:<n>` to adopt a builder flow in place (same trigger URL). |
+| `data.ortyx_flow_spec` | Typed HCL that builds a spec locally (no API call): flat `step` blocks, with `loop = "<each step>"` for loop bodies. Checks keys, jumps, step kinds and loop nesting. Outputs `json` and `step_keys`. |
 | `data.ortyx_organisation` / `ortyx_credential` / `ortyx_integration` / `ortyx_role` | Look-ups by provider organisation / name / key / name. |
 
 **Adopt by name.** `ortyx_credential`, `ortyx_integration` and `ortyx_role` find an existing object with exactly the
@@ -48,7 +51,7 @@ it by key.
 
 ```bash
 make build        # ./terraform-provider-ortyx
-make test         # client and JSON unit tests
+make test         # client, JSON and flow-spec unit tests
 make testacc      # real plans/applies against an in-memory fake Ortyx (internal/fakeortyx); never a real API
 make install-local VERSION=0.1.0
 go generate ./... # regenerate docs/ from the schemas and examples/ (needs terraform on PATH); CI checks it's current
